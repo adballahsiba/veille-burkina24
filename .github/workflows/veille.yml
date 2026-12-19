@@ -1,0 +1,60 @@
+name: Veille Burkina24
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"     # toutes les 30 min (UTC = heure de Ouagadougou)
+  workflow_dispatch:            # bouton "Run workflow" pour lancer à la main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: veille
+  cancel-in-progress: false
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # Mémoire entre deux exécutions (articles déjà vus + brouillons déjà rédigés)
+      - uses: actions/cache@v4
+        with:
+          path: data
+          key: veille-${{ github.run_id }}
+          restore-keys: veille-
+
+      - name: Lancer la veille
+        run: |
+          mkdir -p data site
+          python veille.py run
+        env:
+          VEILLE_DB: data/veille.db
+          VEILLE_OUT: site
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PAGE_PASSWORD: ${{ secrets.PAGE_PASSWORD }}
+          FB_ACCESS_TOKEN: ${{ secrets.FB_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PAGE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
