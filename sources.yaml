@@ -1,0 +1,156 @@
+# ============================================================
+#  SOURCES DE LA VEILLE BURKINA24
+#  type: rss | facebook      poids: 1 (normal) à 5 (prioritaire)
+#  Lancez `python veille.py tester` pour vérifier que chaque flux répond.
+# ============================================================
+
+sources:
+  # ---------- AMÉRIQUE DU NORD ----------
+  - {nom: "Radio-Canada",  continent: "Amérique du Nord", categorie: international, type: rss, url: "https://ici.radio-canada.ca/info/rss/info/international/en-continu", poids: 2}
+  - {nom: "CBC World",     continent: "Amérique du Nord", categorie: international, type: rss, url: "https://www.cbc.ca/webfeed/rss/rss-world", poids: 2}
+  - {nom: "NPR World",     continent: "Amérique du Nord", categorie: international, type: rss, url: "https://feeds.npr.org/1004/rss.xml", poids: 2}
+
+  # ---------- EUROPE (hors France) ----------
+  - {nom: "The Guardian",  continent: "Europe", categorie: international, type: rss, url: "https://www.theguardian.com/world/rss", poids: 2}
+  - {nom: "DW Français",   continent: "Europe", categorie: international, type: rss, url: "https://rss.dw.com/xml/rss-fr-all", poids: 2}
+  - {nom: "RTBF Info", actif: false,     continent: "Europe", categorie: international, type: rss, url: "https://rss.rtbf.be/article/rss/highlight_rtbfinfo_info-accueil.xml", poids: 2}
+  - {nom: "RTS Monde",     continent: "Europe", categorie: international, type: rss, url: "https://www.rts.ch/info/monde/?format=rss/news", poids: 2}
+
+  # ---------- ASIE / MOYEN-ORIENT ----------
+  - {nom: "Al Jazeera",    continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.aljazeera.com/xml/rss/all.xml", poids: 2}
+  - {nom: "Anadolu Afrique", continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.aa.com.tr/fr/rss/default?cat=afrique", poids: 2}
+  - {nom: "Xinhua français", actif: false, continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "http://french.news.cn/rss/index.xml", poids: 2}
+  - {nom: "CGTN",          continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.cgtn.com/subscribe/rss/section/world.xml", poids: 2}
+  - {nom: "The Hindu",     continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.thehindu.com/news/international/feeder/default.rss", poids: 2}
+  - {nom: "Straits Times", continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.straitstimes.com/news/world/rss.xml", poids: 2}
+
+  # ---------- OCÉANIE ----------
+  - {nom: "ABC Australia", continent: "Océanie", categorie: international, type: rss, url: "https://www.abc.net.au/news/feed/51120/rss.xml", poids: 2}
+  - {nom: "RNZ (N.-Zélande)", continent: "Océanie", categorie: international, type: rss, url: "https://www.rnz.co.nz/rss/world.xml", poids: 2}
+
+  # ---------- AFRIQUE ----------
+  - {nom: "allAfrica FR",  continent: "Afrique", categorie: international, type: rss, url: "https://fr.allafrica.com/tools/headlines/rdf/latest/headlines.rdf", poids: 2}
+  - {nom: "Mail & Guardian", actif: false, continent: "Afrique", categorie: international, type: rss, url: "https://mg.co.za/feed/", poids: 2}
+  - {nom: "APA News",      continent: "Afrique", categorie: international, type: rss, url: "https://apanews.net/feed/", poids: 2}
+
+  # ---------- AJOUTS DEMANDÉS ----------
+  # actif: false = adresse de flux introuvable (erreur 404) : à remplacer par la bonne URL puis supprimer « actif: false ».
+  - {nom: "Africanews",      continent: "Afrique", categorie: international, type: rss, url: "https://www.africanews.com/feed/rss", poids: 2}
+  - {nom: "The Africa Report", continent: "Afrique", categorie: international, type: rss, url: "https://www.theafricareport.com/feed/", poids: 2}
+  - {nom: "News24",          continent: "Afrique", categorie: international, type: rss, url: "https://feeds.news24.com/articles/news24/Africa/rss", poids: 2}
+  - {nom: "China Daily", actif: false,     continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.chinadaily.com.cn/rss/world_rss.xml", poids: 2}
+  - {nom: "Xinhua English",  continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "http://www.xinhuanet.com/english/rss/worldrss.xml", poids: 2}
+  - {nom: "NHK World", actif: false,       continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www3.nhk.or.jp/nhkworld/data/en/news/all.xml", poids: 2}
+  - {nom: "BBC News",        continent: "Europe", categorie: international, type: rss, url: "https://feeds.bbci.co.uk/news/world/rss.xml", poids: 2}
+  - {nom: "franceinfo",      continent: "Europe", categorie: international, type: rss, url: "https://www.francetvinfo.fr/titres.rss", poids: 2}
+  - {nom: "BFMTV",           continent: "Europe", categorie: international, type: rss, url: "https://www.bfmtv.com/rss/news-24-7/", poids: 2}
+  - {nom: "Le Figaro",       continent: "Europe", categorie: international, type: rss, url: "https://www.lefigaro.fr/rss/figaro_international.xml", poids: 2}
+  # AP News : pas de RSS officiel. Passerelle NON officielle (RSSHub), souvent instable : vérifier avec `tester`.
+  - {nom: "AP News (RSSHub)", actif: false, continent: "Amérique du Nord", categorie: international, type: rss, url: "https://rsshub.app/apnews/topics/world-news", poids: 2}
+  # AFP : agence payante, aucun flux public. Accès possible uniquement par abonnement (API) : voir README.
+  # - {nom: "AFP", ...}
+
+  # ---------- AMÉRIQUE LATINE : à compléter (ex. un média brésilien, argentin, mexicain) ----------
+
+  # ---------- NATIONAL ----------
+  - {nom: "AIB",           continent: "Burkina", categorie: national, type: rss, url: "https://www.aib.media/feed/", poids: 3}
+
+  # ---------- INSTITUTIONS : sites officiels (RSS WordPress : gratuit et fiable) ----------
+  - {nom: "Présidence du Faso", continent: "Burkina", categorie: institution, type: rss, url: "https://www.presidencedufaso.bf/feed/", poids: 5}
+  - {nom: "Gouvernement (SIG)", continent: "Burkina", categorie: institution, type: rss, url: "https://gouvernement.gov.bf/feed/", poids: 5}
+
+  # ---------- INSTITUTIONS : pages Facebook ----------
+  # Demande un FB_ACCESS_TOKEN et le page_id (voir README). Tant que page_id = "À COMPLÉTER", la ligne est ignorée.
+  # Sans API : utilisez `python veille.py ajouter` (ou la cellule Colab « Ajouter un post Facebook »).
+  - {nom: "Présidence du Faso (Facebook)", continent: "Burkina", categorie: institution, type: facebook, page_id: "À COMPLÉTER", poids: 5}
+  - {nom: "Gouvernement SIG (Facebook)", continent: "Burkina", categorie: institution, type: facebook, page_id: "À COMPLÉTER", poids: 5}
+  - {nom: "Gendarmerie nationale (Facebook)", continent: "Burkina", categorie: institution, type: facebook, page_id: "À COMPLÉTER", poids: 4}
+  - {nom: "Police nationale (Facebook)", continent: "Burkina", categorie: institution, type: facebook, page_id: "À COMPLÉTER", poids: 4}
+  - {nom: "État-major général des armées (Facebook)", continent: "Burkina", categorie: institution, type: facebook, page_id: "À COMPLÉTER", poids: 5}
+  - {nom: "Ministère de la Sécurité (Facebook)", continent: "Burkina", categorie: institution, type: facebook, page_id: "À COMPLÉTER", poids: 4}
+  - {nom: "Ministère de la Santé (Facebook)", continent: "Burkina", categorie: institution, type: facebook, page_id: "À COMPLÉTER", poids: 3}
+
+  # Canaux Telegram PUBLICS des institutions (gratuit, sans API). Remplacez le nom du canal puis lancez `tester` :
+  - {nom: "Canal Telegram (exemple)", continent: "Burkina", categorie: institution, type: telegram, canal: "À COMPLÉTER", poids: 5}
+
+# Domaines à ne JAMAIS traiter. (Pour exclure à nouveau un média : ajoutez son domaine ici.
+# Pour désactiver une source sans la supprimer : ajoutez  actif: false  sur sa ligne.)
+# Le filtre s'applique aussi aux liens repris par d'autres sources.
+exclusions:
+  - rfi.fr
+  - france24.com
+  - jeuneafrique.com
+  - lemonde.fr
+  - liberation.fr
+  - radiofrance.fr
+  - tv5monde.com
+  - euronews.com
+  - lci.fr
+  - mediapart.fr
+  - courrierinternational.com
+  - leparisien.fr
+  - ouest-france.fr
+  - la-croix.com
+  - lexpress.fr
+  - lepoint.fr
+  - nouvelobs.com
+  - arte.tv
+  - mfi.fr
+  - voanews.com
+
+mots_prioritaires:
+  - communiqué
+  - décret
+  - conseil des ministres
+  - urgent
+  - attaque
+  - sécurité
+  - Burkina
+  - Ouagadougou
+  - Bobo-Dioulasso
+  - AES
+  - Sahel
+  - Traoré
+  - élection
+  - coupure
+  - grève
+  - bac
+  - santé
+
+mots_urgents:        # dans le titre => info potentiellement urgente
+  - urgent
+  - flash
+  - attaque
+  - attentat
+  - coup d'état
+  - décès
+  - mort de
+  - explosion
+  - séisme
+  - inondation
+  - état d'urgence
+  - couvre-feu
+  - breaking
+  - killed
+  - attack
+
+mots_locaux:         # rattachent une info à l'audience de Burkina24
+  - Burkina
+  - Faso
+  - Ouagadougou
+  - Bobo-Dioulasso
+  - AES
+  - Sahel
+  - Mali
+  - Niger
+  - CEDEAO
+  - ECOWAS
+  - Afrique de l'Ouest
+
+parametres:
+  seuil_brouillon: 38          # score minimal pour déclencher une rédaction IA
+  notif_min_niveau: haute      # alerte Telegram pour: urgent | haute | moyenne
+  fenetre_heures: 48
+  conservation_jours: 7
+  max_brouillons_par_passage: 10
+  seuil_similarite_titres: 0.78
