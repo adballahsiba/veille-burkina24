@@ -2,7 +2,7 @@ name: Veille Burkina24
 
 on:
   schedule:
-    - cron: "*/30 * * * *"     # toutes les 30 min (UTC = heure de Ouagadougou)
+    - cron: "9,39 * * * *"     # toutes les 30 min (UTC = heure de Ouagadougou)
   workflow_dispatch:            # bouton "Run workflow" pour lancer à la main
 
 permissions:
