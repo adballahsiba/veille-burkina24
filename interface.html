@@ -164,7 +164,8 @@ const contenu = a => ({...a.brouillon, ...(ST[a.id]?.edit || {})});
 const texteComplet = a => { const c = contenu(a); return `${c.titre}\n\n${c.chapo}\n\n${c.texte}\n\nSource : ${a.source}` };
 const hhmm = iso => new Date(iso).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
 const ORIG = {institution:'Institutions', national:'National', international:'International'};
-const apercu = a => ((a.brouillon ? contenu(a).chapo : a.resume) || '').slice(0, 180);
+const tt = a => a.titre_fr || a.titre, rs = a => a.resume_fr || a.resume;
+const apercu = a => ((a.brouillon ? contenu(a).chapo : rs(a)) || '').slice(0, 180);
 
 /* export Word (.docx) sans bibliothèque : mini-ZIP « stocké » */
 const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0 } return t })();
@@ -213,9 +214,9 @@ function filtrer(){
 function ligne(a){
   const st = ST[a.id]?.s, n = niv(a), nv = a.brouillon && !st && a.redige_le && (Date.now() - new Date(a.redige_le)) < 3 * 3600e3;
   return `<button class="row ${a.id === SEL ? 'on' : ''} ${st || ''}" data-id="${esc(a.id)}" style="--n:var(--${n})"><i class="bar2"></i><div style="min-width:0">
-    <div class="rh"><span class="s">${esc(a.source)}</span><span>· ${esc(theme(a))}</span><span>· ${hhmm(a.publie)}</span>
+    <div class="rh"><span class="s">${esc(a.source)}</span>${a.prio ? '<span title="Sujet international prioritaire">⭐</span>' : ''}<span>· ${esc(theme(a))}</span><span>· ${hhmm(a.publie)}</span>
     <span class="e">${st === 'valide' ? '<span class="ok">✓ validé</span>' : nv ? '<span class="nw">● nouveau</span>' : a.brouillon ? '✍ prêt' : a.score >= DATA.seuil ? '⏳ en file' : 'veille'}</span></div>
-    <div class="t">${esc(a.brouillon ? contenu(a).titre : a.titre)}</div><div class="ap">${esc(apercu(a))}</div></div></button>`;
+    <div class="t">${esc(a.brouillon ? contenu(a).titre : tt(a))}</div><div class="ap">${esc(apercu(a))}</div></div></button>`;
 }
 function sources(){
   const lib = {ok:'OK', vide:'Vide', erreur:'Erreur', config:'À configurer'};
@@ -228,7 +229,7 @@ function detail(a){
   if (!a) return '<p class="vide">Sélectionnez une info dans la liste.</p>';
   const b = a.brouillon, n = niv(a), st = ST[a.id]?.s;
   const dm = `<div class="dm" style="--n:var(--${n})"><button class="retour" data-act="retour">← Liste</button><span class="pill">${NIV[n].l}</span><span>${esc(theme(a))}</span><span>· ${esc(a.source)}</span><span>· ${depuis(a.publie)}</span>${a.mentions > 1 ? `<b>· repris par ${a.mentions} sources</b>` : ''}</div>`;
-  if (!b) return `${dm}<h2 class="t0">${esc(a.titre)}</h2><p>${esc(a.resume)}</p><p class="mut">${a.score >= DATA.seuil ? "En file de rédaction : le brouillon sera généré lors d'un prochain passage automatique." : "Info de veille : trop peu prioritaire pour une rédaction automatique. Utilisez le lien pour la consulter."}</p><p><a href="${esc(a.lien)}" target="_blank" rel="noopener">Voir la source</a></p>`;
+  if (!b) return `${dm}<h2 class="t0">${esc(tt(a))}</h2><p>${esc(rs(a))}</p>${a.titre_fr && a.titre_fr !== a.titre ? '<p class="mut">Titre et résumé traduits automatiquement de l\'anglais.</p>' : ''}<p class="mut">${a.score >= DATA.seuil ? "En file de rédaction : le brouillon sera généré lors d'un prochain passage automatique." : "Info de veille : trop peu prioritaire pour une rédaction automatique. Utilisez le lien pour la consulter."}</p><p><a href="${esc(a.lien)}" target="_blank" rel="noopener">Voir la source</a></p>`;
   const c = contenu(a), nb = mots(c.chapo) + mots(c.texte), bas = nb < MIN;
   return `${dm}<input class="t" data-f="titre" value="${esc(c.titre)}" aria-label="Titre">
     <textarea class="ch" data-f="chapo" rows="3" aria-label="Chapô">${esc(c.chapo)}</textarea>
@@ -238,7 +239,7 @@ function detail(a){
     ${b.alerte ? `<p class="al">${esc(b.alerte)}</p>` : ''}
     <div class="act">${st ? '<button data-act="annuler">↺ Remettre à valider</button>' : '<button class="v" data-act="valider">✓ Valider</button><button class="r" data-act="rejeter">✗ Rejeter</button>'}
       <button class="${st === 'valide' ? 'v' : ''}" data-act="docx">⬇ Word (.docx)</button><button data-act="copier">Copier</button></div>
-    <div class="src">Source : <a href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.titre)}</a> (${esc(a.source)})</div>`;
+    <div class="src">Source : <a href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(tt(a))}</a> (${esc(a.source)})</div>`;
 }
 function rendre(){
   renduEnAttente = false;

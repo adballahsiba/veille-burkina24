@@ -82,6 +82,7 @@ CLASSEMENT :
   catastrophe, alerte sanitaire, décision majeure du gouvernement ou communiqué officiel important concernant le Burkina/AES) ;
   "haute" = importante pour le public burkinabè ou la sous-région (AES, Sahel, CEDEAO, diplomatie, économie majeure) ;
   "moyenne" = utile mais sans urgence ; "faible" = peu pertinent pour l'audience de Burkina24.
+- Les infos internationales qui concernent l'Afrique, le Sahel ou l'Afrique de l'Ouest sont au moins « haute ».
 - "pertinence" : entier de 1 à 5 (intérêt pour le public burkinabè).
 
 Réponds UNIQUEMENT en JSON : {{"titre": "...", "chapo": "...", "texte": "...", "theme": "...",
@@ -95,10 +96,10 @@ def db():
     con.execute("""CREATE TABLE IF NOT EXISTS items(
         id TEXT PRIMARY KEY, source TEXT, categorie TEXT, continent TEXT, titre TEXT, lien TEXT,
         resume TEXT, publie TEXT, collecte TEXT, score REAL, mentions INTEGER DEFAULT 1,
-        theme TEXT, niveau TEXT, brouillon TEXT, redige_le TEXT)""")
+        theme TEXT, niveau TEXT, brouillon TEXT, redige_le TEXT, titre_fr TEXT, resume_fr TEXT, prio INTEGER)""")
     con.execute("CREATE TABLE IF NOT EXISTS etat(nom TEXT PRIMARY KEY, categorie TEXT, continent TEXT, statut TEXT, recus INTEGER, message TEXT, maj TEXT)")
     cols = {r["name"] for r in con.execute("PRAGMA table_info(items)")}
-    for c in ("continent", "theme", "niveau", "redige_le"):
+    for c in ("continent", "theme", "niveau", "redige_le", "titre_fr", "resume_fr", "prio"):
         if c not in cols:
             con.execute(f"ALTER TABLE items ADD COLUMN {c} TEXT")
     return con
@@ -200,6 +201,14 @@ def deviner_theme(texte):
     return meilleur
 
 
+def est_prioritaire(it, cfg):
+    """Info INTERNATIONALE qui touche les sujets que Burkina24 veut mettre en avant (liste `priorite_internationale`)."""
+    if it["categorie"] != "international":
+        return False
+    texte = norm(it["titre"] + " " + it["resume"][:400])
+    return any(contient(texte, m) for m in cfg.get("priorite_internationale", []))
+
+
 def calculer_score(it, cfg):
     texte = norm(it["titre"] + " " + it["resume"])
     s = it["poids"] * 10 + sum(8 for m in cfg["mots_prioritaires"] if contient(texte, m))
@@ -207,6 +216,8 @@ def calculer_score(it, cfg):
     s += max(0, 24 - age_h)
     if it["categorie"] == "institution":
         s += 10
+    if est_prioritaire(it, cfg):
+        s += 25
     return round(s, 1)
 
 
@@ -217,6 +228,8 @@ def deviner_niveau(it, score, cfg):
     if urgent and (local or it["categorie"] == "institution"):
         return "urgent"
     if urgent or (local and score >= 55) or score >= 80:
+        return "haute"
+    if est_prioritaire(it, cfg):
         return "haute"
     return "moyenne" if score >= 40 else "faible"
 
@@ -238,11 +251,12 @@ def enregistrer(con, items, cfg):
             con.execute("UPDATE items SET mentions = mentions + 1, score = score + 6 WHERE id=?", (doublon["id"],))
             continue
         score = calculer_score(it, cfg)
-        con.execute("""INSERT INTO items(id,source,categorie,continent,titre,lien,resume,publie,collecte,score,theme,niveau)
-                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+        con.execute("""INSERT INTO items(id,source,categorie,continent,titre,lien,resume,publie,collecte,score,theme,niveau,prio)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (iid, it["source"], it["categorie"], it["continent"], it["titre"], it["lien"], it["resume"],
                      it["publie"], datetime.now(timezone.utc).isoformat(), score,
-                     deviner_theme(it["titre"] + " " + it["resume"]), deviner_niveau(it, score, cfg)))
+                     deviner_theme(it["titre"] + " " + it["resume"]), deviner_niveau(it, score, cfg),
+                     1 if est_prioritaire(it, cfg) else 0))
         recents.append({"id": iid, "titre": it["titre"]})
         nouveaux += 1
     con.commit()
@@ -270,13 +284,13 @@ def limiter_mots(chapo, texte, maxi=MAX_MOTS):
     return chapo, "\n\n".join(paragraphes), True
 
 
-def appeler_ia(contenu):
+def appeler_ia(contenu, systeme=None):
     """Gemini (gratuit via Google AI Studio) si GEMINI_API_KEY, sinon Claude si ANTHROPIC_API_KEY."""
     cle = os.getenv("GEMINI_API_KEY")
     if cle:
         modeles = [os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
                    os.getenv("GEMINI_MODEL_SECOURS", "gemini-flash-lite-latest")]
-        corps = {"systemInstruction": {"parts": [{"text": STYLE_BURKINA24}]},
+        corps = {"systemInstruction": {"parts": [{"text": systeme or STYLE_BURKINA24}]},
                  "contents": [{"role": "user", "parts": [{"text": contenu}]}],
                  "generationConfig": {"temperature": 0.3, "maxOutputTokens": 4000, "responseMimeType": "application/json"}}
         for essai in range(4):
@@ -290,7 +304,7 @@ def appeler_ia(contenu):
             return r.json()["candidates"][0]["content"]["parts"][0]["text"]
         raise RuntimeError("Gemini indisponible ou quota atteint")
     import anthropic
-    rep = anthropic.Anthropic().messages.create(model=MODELE, max_tokens=2500, system=STYLE_BURKINA24,
+    rep = anthropic.Anthropic().messages.create(model=MODELE, max_tokens=2500, system=systeme or STYLE_BURKINA24,
                                                 messages=[{"role": "user", "content": contenu}])
     return rep.content[0].text
 
@@ -326,6 +340,8 @@ def generer_brouillon(client, r):
 def normaliser_brouillon(j, r):
     theme = j.get("theme") if j.get("theme") in THEMES else (r["theme"] or "Société")
     niveau = j.get("niveau") if j.get("niveau") in NIVEAUX else (r["niveau"] or "moyenne")
+    if r["prio"] and niveau in ("moyenne", "faible"):
+        niveau = "haute"
     try:
         pert = max(1, min(5, int(j.get("pertinence", 3))))
     except (TypeError, ValueError):
@@ -352,6 +368,42 @@ def notifier_telegram(b):
                       json={"chat_id": TG_CHAT, "text": msg, "disable_web_page_preview": True}, timeout=15)
     except Exception as e:
         log.warning("Telegram : %s", e)
+
+
+SYSTEME_TRAD = """Tu es traducteur de presse. Tu reçois une liste JSON [{"id","titre","apercu"}] de textes en anglais.
+Renvoie la MÊME liste en JSON, mêmes "id", avec "titre" et "apercu" traduits en français clair et sobre : titres informatifs sans
+effet d'accroche, aucun ajout ni commentaire, noms propres inchangés. Réponds UNIQUEMENT avec le JSON."""
+MOTS_EN = {"the", "of", "and", "to", "in", "is", "for", "on", "with", "as", "at", "by", "from", "says", "after", "over", "has", "will", "that", "this", "are", "new"}
+MOTS_FR = {"le", "la", "les", "des", "du", "de", "et", "en", "un", "une", "pour", "sur", "dans", "au", "aux", "est", "que", "qui", "par"}
+
+
+def est_anglais(texte):
+    mots = re.findall(r"[a-zà-ÿ']+", texte.lower())
+    en, fr = sum(m in MOTS_EN for m in mots), sum(m in MOTS_FR for m in mots)
+    return en >= 2 and en > fr
+
+
+def traduire(con):
+    """Traduit en français les titres/aperçus anglais (par lots de 30, 60 max par passage). Les textes déjà en français sont marqués tels quels."""
+    if not (os.getenv("GEMINI_API_KEY") or os.getenv("ANTHROPIC_API_KEY")):
+        return
+    anglais = []
+    for r in con.execute("SELECT id, titre, resume, score FROM items WHERE titre_fr IS NULL ORDER BY score DESC"):
+        if est_anglais(r["titre"] + " " + r["resume"][:200]):
+            anglais.append(r)
+        else:
+            con.execute("UPDATE items SET titre_fr=?, resume_fr=? WHERE id=?", (r["titre"], r["resume"][:400], r["id"]))
+    con.commit()
+    for i in range(0, min(len(anglais), 60), 30):
+        lot = anglais[i:i + 30]
+        try:
+            entree = json.dumps([{"id": r["id"], "titre": r["titre"], "apercu": r["resume"][:220]} for r in lot], ensure_ascii=False)
+            brut = re.sub(r"^```(?:json)?|```$", "", appeler_ia(entree, SYSTEME_TRAD).strip(), flags=re.M).strip()
+            for t in json.loads(brut):
+                con.execute("UPDATE items SET titre_fr=?, resume_fr=? WHERE id=? AND titre_fr IS NULL", (t["titre"], t.get("apercu", ""), t["id"]))
+            con.commit()
+        except Exception as e:
+            log.warning("Traduction échouée : %s", e); break
 
 
 def rediger(con, cfg):
@@ -405,7 +457,7 @@ def exporter(con):
     arts = []
     for r in lignes[:900]:
         d = {k: r[k] for k in ("id", "source", "categorie", "continent", "titre", "lien", "publie", "score",
-                               "mentions", "theme", "niveau", "redige_le")}
+                               "mentions", "theme", "niveau", "redige_le", "titre_fr", "resume_fr", "prio")}
         d["resume"] = r["resume"][:400]
         d["brouillon"] = json.loads(r["brouillon"]) if r["brouillon"] else None
         arts.append(d)
@@ -454,6 +506,7 @@ def passage(sans_ia=False):
     con.commit()
     log.info("%d éléments collectés, %d nouveaux", len(tous), n)
     if not sans_ia:
+        traduire(con)
         rediger(con, cfg)
     exporter(con)
     log.info("Interface mise à jour : %s", OUT_DIR / "index.html")

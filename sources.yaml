@@ -18,7 +18,7 @@ sources:
 
   # ---------- ASIE / MOYEN-ORIENT ----------
   - {nom: "Al Jazeera",    continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.aljazeera.com/xml/rss/all.xml", poids: 2}
-  - {nom: "Anadolu Afrique", continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.aa.com.tr/fr/rss/default?cat=afrique", poids: 2}
+  - {nom: "Anadolu Afrique", continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.aa.com.tr/fr/rss/default?cat=afrique", poids: 3}
   - {nom: "Xinhua français", actif: false, continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "http://french.news.cn/rss/index.xml", poids: 2}
   - {nom: "CGTN",          continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.cgtn.com/subscribe/rss/section/world.xml", poids: 2}
   - {nom: "The Hindu",     continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.thehindu.com/news/international/feeder/default.rss", poids: 2}
@@ -29,14 +29,14 @@ sources:
   - {nom: "RNZ (N.-Zélande)", continent: "Océanie", categorie: international, type: rss, url: "https://www.rnz.co.nz/rss/world.xml", poids: 2}
 
   # ---------- AFRIQUE ----------
-  - {nom: "allAfrica FR",  continent: "Afrique", categorie: international, type: rss, url: "https://fr.allafrica.com/tools/headlines/rdf/latest/headlines.rdf", poids: 2}
+  - {nom: "allAfrica FR",  continent: "Afrique", categorie: international, type: rss, url: "https://fr.allafrica.com/tools/headlines/rdf/latest/headlines.rdf", poids: 3}
   - {nom: "Mail & Guardian", actif: false, continent: "Afrique", categorie: international, type: rss, url: "https://mg.co.za/feed/", poids: 2}
   - {nom: "APA News",      continent: "Afrique", categorie: international, type: rss, url: "https://apanews.net/feed/", poids: 2}
 
   # ---------- AJOUTS DEMANDÉS ----------
   # actif: false = adresse de flux introuvable (erreur 404) : à remplacer par la bonne URL puis supprimer « actif: false ».
-  - {nom: "Africanews",      continent: "Afrique", categorie: international, type: rss, url: "https://www.africanews.com/feed/rss", poids: 2}
-  - {nom: "The Africa Report", continent: "Afrique", categorie: international, type: rss, url: "https://www.theafricareport.com/feed/", poids: 2}
+  - {nom: "Africanews",      continent: "Afrique", categorie: international, type: rss, url: "https://www.africanews.com/feed/rss", poids: 3}
+  - {nom: "The Africa Report", continent: "Afrique", categorie: international, type: rss, url: "https://www.theafricareport.com/feed/", poids: 3}
   - {nom: "News24",          continent: "Afrique", categorie: international, type: rss, url: "https://feeds.news24.com/articles/news24/Africa/rss", poids: 2}
   - {nom: "China Daily", actif: false,     continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.chinadaily.com.cn/rss/world_rss.xml", poids: 2}
   - {nom: "Xinhua English",  continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "http://www.xinhuanet.com/english/rss/worldrss.xml", poids: 2}
@@ -116,6 +116,31 @@ mots_prioritaires:
   - grève
   - bac
   - santé
+
+# Infos INTERNATIONALES à mettre en avant (⭐) : elles gagnent des points, passent au moins en « haute » et sont rédigées en premier.
+# Ajoutez ou retirez des mots selon ce qui intéresse votre audience.
+priorite_internationale:
+  - Afrique
+  - Africa
+  - Afrique de l'Ouest
+  - West Africa
+  - Sahel
+  - AES
+  - Alliance des États du Sahel
+  - Mali
+  - Niger
+  - Burkina
+  - Côte d'Ivoire
+  - Ghana
+  - Togo
+  - Bénin
+  - Sénégal
+  - Guinée
+  - Nigeria
+  - CEDEAO
+  - ECOWAS
+  - Union africaine
+  - African Union
 
 mots_urgents:        # dans le titre => info potentiellement urgente
   - urgent
