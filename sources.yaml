@@ -22,7 +22,6 @@ sources:
   - {nom: "Xinhua français", actif: false, continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "http://french.news.cn/rss/index.xml", poids: 2}
   - {nom: "CGTN",          continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.cgtn.com/subscribe/rss/section/world.xml", poids: 2}
   - {nom: "The Hindu",     continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.thehindu.com/news/international/feeder/default.rss", poids: 2}
-  - {nom: "Straits Times", continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.straitstimes.com/news/world/rss.xml", poids: 2}
 
   # ---------- OCÉANIE ----------
   - {nom: "ABC Australia", continent: "Océanie", categorie: international, type: rss, url: "https://www.abc.net.au/news/feed/51120/rss.xml", poids: 2}
@@ -36,7 +35,6 @@ sources:
   # ---------- AJOUTS DEMANDÉS ----------
   # actif: false = adresse de flux introuvable (erreur 404) : à remplacer par la bonne URL puis supprimer « actif: false ».
   - {nom: "Africanews",      continent: "Afrique", categorie: international, type: rss, url: "https://www.africanews.com/feed/rss", poids: 3}
-  - {nom: "The Africa Report", continent: "Afrique", categorie: international, type: rss, url: "https://www.theafricareport.com/feed/", poids: 3}
   - {nom: "News24",          continent: "Afrique", categorie: international, type: rss, url: "https://feeds.news24.com/articles/news24/Africa/rss", poids: 2}
   - {nom: "China Daily", actif: false,     continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "https://www.chinadaily.com.cn/rss/world_rss.xml", poids: 2}
   - {nom: "Xinhua English",  continent: "Asie / Moyen-Orient", categorie: international, type: rss, url: "http://www.xinhuanet.com/english/rss/worldrss.xml", poids: 2}
@@ -49,6 +47,13 @@ sources:
   - {nom: "AP News (RSSHub)", actif: false, continent: "Amérique du Nord", categorie: international, type: rss, url: "https://rsshub.app/apnews/topics/world-news", poids: 2}
   # AFP : agence payante, aucun flux public. Accès possible uniquement par abonnement (API) : voir README.
   # - {nom: "AFP", ...}
+
+  # ---------- AJOUTS : le script trouve tout seul le flux RSS à partir de la page d'accueil (decouvrir: true) ----------
+  - {nom: "La Presse (Canada)", continent: "Amérique du Nord", categorie: international, type: rss, url: "https://www.lapresse.ca/", decouvrir: true, poids: 2}
+  - {nom: "Seneweb", continent: "Afrique", categorie: international, type: rss, url: "https://www.seneweb.com/", decouvrir: true, poids: 3}
+  - {nom: "Dakaractu", continent: "Afrique", categorie: international, type: rss, url: "https://www.dakaractu.com/", decouvrir: true, poids: 3}
+  - {nom: "ActuNiger", continent: "Afrique", categorie: international, type: rss, url: "https://www.actuniger.com/", decouvrir: true, poids: 3}
+  - {nom: "Sikafinance", continent: "Afrique", categorie: international, type: rss, url: "https://www.sikafinance.com/", decouvrir: true, poids: 3}
 
   # ---------- AMÉRIQUE LATINE : à compléter (ex. un média brésilien, argentin, mexicain) ----------
 
@@ -173,6 +178,12 @@ mots_locaux:         # rattachent une info à l'audience de Burkina24
   - Afrique de l'Ouest
 
 parametres:
+  proxy_images: true     # affiche les photos via le relais gratuit wsrv.nl (évite les blocages des sites) ; false = adresse d'origine
+  # --- IA Gemini (gratuite) : voir la page « Rate limits » dans aistudio.google.com pour les limites de chaque modèle
+  modele_ia: gemini-flash-latest              # rédaction des articles (qualité). Plus rapide : gemini-flash-lite-latest
+  modele_traduction: gemini-flash-lite-latest # traduction des titres (rapide et peu coûteuse)
+  modele_secours: gemini-flash-lite-latest    # utilisé si le modèle principal est surchargé
+  pause_ia: 7                                 # secondes entre deux appels ; 4 avec un modèle « lite »
   seuil_brouillon: 38          # score minimal pour déclencher une rédaction IA
   notif_min_niveau: haute      # alerte Telegram pour: urgent | haute | moyenne
   fenetre_heures: 48
