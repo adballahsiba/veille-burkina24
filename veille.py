@@ -97,6 +97,7 @@ def db():
         id TEXT PRIMARY KEY, source TEXT, categorie TEXT, continent TEXT, titre TEXT, lien TEXT,
         resume TEXT, publie TEXT, collecte TEXT, score REAL, mentions INTEGER DEFAULT 1,
         theme TEXT, niveau TEXT, brouillon TEXT, redige_le TEXT, titre_fr TEXT, resume_fr TEXT, prio INTEGER)""")
+    con.execute("CREATE TABLE IF NOT EXISTS logos(url TEXT PRIMARY KEY)")
     con.execute("CREATE TABLE IF NOT EXISTS etat(nom TEXT PRIMARY KEY, categorie TEXT, continent TEXT, statut TEXT, recus INTEGER, message TEXT, maj TEXT)")
     cols = {r["name"] for r in con.execute("PRAGMA table_info(items)")}
     for c in ("continent", "theme", "niveau", "redige_le", "titre_fr", "resume_fr", "prio", "image"):
@@ -144,6 +145,8 @@ def est_exclu(url, exclusions):
 
 
 # ------------------------------------------------------------------ collecte
+LOGO_RE = re.compile(r"logo|favicon|sprite|placeholder|avatar|no[-_]?image|blank\.|spacer|pixel\.|/icons?/|icon[-_.]|\.svg|\.ico|"
+                     r"default[-_.](image|thumb|og|share|social|img)|(og|share|image)[-_]default|fallback", re.I)
 IMG_RE = re.compile(r"<img[^>]+src=[\"']([^\"']+)[\"']", re.I)
 
 
@@ -156,7 +159,8 @@ def url_image(u, base=""):
     u = urljoin(base, u) if base else u
     if u.startswith("//"):
         u = "https:" + u
-    return "https://" + u[7:] if u.startswith("http://") else u
+    u = "https://" + u[7:] if u.startswith("http://") else u
+    return "" if LOGO_RE.search(u) else u
 
 
 def image_entree(e, base):
@@ -173,8 +177,47 @@ def image_entree(e, base):
     return url_image(m.group(1), base) if m else ""
 
 
+
+
+def image_ok(con, url):
+    """Refuse les images vides, les logos/icônes (d'après le nom du fichier) et celles déjà repérées comme logo d'un site."""
+    if not url or url == "-" or LOGO_RE.search(url):
+        return False
+    return con.execute("SELECT 1 FROM logos WHERE url=?", (url,)).fetchone() is None
+
+
+def nettoyer_logos(con):
+    """Une même image reprise par 3 articles ou plus d'une même source = logo ou image par défaut : on la retire partout."""
+    for r in con.execute("SELECT image FROM items WHERE image NOT IN ('', '-') GROUP BY source, image HAVING COUNT(*) >= 3").fetchall():
+        con.execute("INSERT OR IGNORE INTO logos(url) VALUES(?)", (r["image"],))
+    con.execute("UPDATE items SET image='-' WHERE image IN (SELECT url FROM logos)")
+    con.commit()
+
+
+def metas_image(page):
+    """Images candidates d'une page, par ordre de confiance : og:image, twitter:image, puis image JSON-LD."""
+    cands = []
+    for motif in (r'<meta[^>]+(?:property|name)=["\']og:image(?::secure_url)?["\'][^>]+content=["\']([^"\']+)',
+                  r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:image["\']',
+                  r'<meta[^>]+(?:property|name)=["\']twitter:image(?::src)?["\'][^>]+content=["\']([^"\']+)',
+                  r'"image"\s*:\s*"(https?:[^"]+)"', r'"image"\s*:\s*\[\s*"(https?:[^"]+)"',
+                  r'"image"\s*:\s*\{[^}]*?"url"\s*:\s*"(https?:[^"]+)"'):
+        cands += re.findall(motif, page, re.I)
+    return cands
+
+
+def nettoyer_images(con):
+    """Un logo déjà stocké est remis à zéro (on cherchera une meilleure image), puis on écarte les images répétées sur 3 infos d'une même source."""
+    for r in con.execute("SELECT id, image FROM items WHERE image NOT IN ('', '-')").fetchall():
+        if LOGO_RE.search(r["image"]):
+            con.execute("UPDATE items SET image='' WHERE id=?", (r["id"],))
+    con.commit()
+    nettoyer_logos(con)
+
+
 def completer_images(con, maxi=25):
-    """Pour les infos importantes sans image : lit la page source et prend l'image principale (og:image). '-' = introuvable, ne plus réessayer."""
+    """Pour les infos importantes sans image : lit la page source et prend l'image principale. '-' = introuvable, ne plus réessayer."""
+    nettoyer_images(con)
     debut = time.time()
     for r in con.execute("SELECT id, lien FROM items WHERE image IS NULL OR image='' ORDER BY score DESC LIMIT ?", (maxi,)).fetchall():
         if time.time() - debut > 90:
@@ -182,26 +225,60 @@ def completer_images(con, maxi=25):
         img = ""
         try:
             if (r["lien"] or "").startswith("http") and "facebook.com" not in r["lien"]:
-                t = requests.get(r["lien"], headers=UA, timeout=8).text[:200000]
-                m = (re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', t, re.I)
-                     or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']', t, re.I))
-                img = url_image(html.unescape(m.group(1)), r["lien"]) if m else ""
+                page = requests.get(r["lien"], headers=UA, timeout=8).text[:300000]
+                for c in metas_image(page):
+                    img = url_image(html.unescape(c), r["lien"])
+                    if img and image_ok(con, img):
+                        break
+                    img = ""
         except Exception:
             pass
         con.execute("UPDATE items SET image=? WHERE id=?", (img or "-", r["id"]))
     con.commit()
+    nettoyer_images(con)
+
+
+def decouvrir_flux(page):
+    """Cherche le flux RSS d'un site : balise <link rel="alternate"> de la page d'accueil, puis emplacements usuels."""
+    from urllib.parse import urljoin, urlparse
+    trouves = []
+    try:
+        t = requests.get(page, headers=UA, timeout=15).text[:300000]
+        for m in re.finditer(r'<link[^>]+type=["\']application/(?:rss|atom)\+xml["\'][^>]*>', t, re.I):
+            h = re.search(r'href=["\']([^"\']+)', m.group(0))
+            if h:
+                trouves.append(urljoin(page, html.unescape(h.group(1))))
+    except Exception:
+        pass
+    base = "{0.scheme}://{0.netloc}".format(urlparse(page))
+    trouves += [base + c for c in ("/feed", "/feed/", "/rss", "/rss/", "/rss.xml", "/index.xml", "/xml/syndication.rss", "/spip.php?page=backend")]
+    return list(dict.fromkeys(trouves))
 
 
 def collecter_rss(src):
-    r = requests.get(src["url"], headers=UA, timeout=20)
-    r.raise_for_status()
-    for e in feedparser.parse(r.content).entries[:40]:
-        yield {
-            "source": src["nom"], "categorie": src["categorie"], "continent": src.get("continent", ""),
-            "poids": src.get("poids", 1), "titre": nettoyer(e.get("title")), "lien": e.get("link", ""),
-            "resume": nettoyer(e.get("summary") or e.get("description")), "image": image_entree(e, e.get("link", "")),
-            "publie": to_iso(e.get("published_parsed") or e.get("updated_parsed")),
-        }
+    candidats = [src["url"]] + (decouvrir_flux(src["url"]) if src.get("decouvrir") else [])
+    derniere = None
+    for u in candidats:
+        try:
+            r = requests.get(u, headers=UA, timeout=20)
+            r.raise_for_status()
+            entrees = feedparser.parse(r.content).entries[:40]
+        except Exception as e:
+            derniere = e
+            continue
+        if not entrees:
+            continue
+        if u != src["url"]:
+            log.info("Flux trouvé pour %s : %s", src["nom"], u)
+        for e in entrees:
+            yield {
+                "source": src["nom"], "categorie": src["categorie"], "continent": src.get("continent", ""),
+                "poids": src.get("poids", 1), "titre": nettoyer(e.get("title")), "lien": e.get("link", ""),
+                "resume": nettoyer(e.get("summary") or e.get("description")), "image": image_entree(e, e.get("link", "")),
+                "publie": to_iso(e.get("published_parsed") or e.get("updated_parsed")),
+            }
+        return
+    raise derniere or RuntimeError("aucun flux RSS trouvé (renseignez l'adresse exacte du flux dans sources.yaml)")
 
 
 def collecter_facebook(src):
@@ -304,7 +381,7 @@ def enregistrer(con, items, cfg):
                     (iid, it["source"], it["categorie"], it["continent"], it["titre"], it["lien"], it["resume"],
                      it["publie"], datetime.now(timezone.utc).isoformat(), score,
                      deviner_theme(it["titre"] + " " + it["resume"]), deviner_niveau(it, score, cfg),
-                     1 if est_prioritaire(it, cfg) else 0, it.get("image", "")))
+                     1 if est_prioritaire(it, cfg) else 0, (it.get("image", "") if image_ok(con, it.get("image", "")) else "")))
         recents.append({"id": iid, "titre": it["titre"]})
         nouveaux += 1
     con.commit()
@@ -332,12 +409,13 @@ def limiter_mots(chapo, texte, maxi=MAX_MOTS):
     return chapo, "\n\n".join(paragraphes), True
 
 
-def appeler_ia(contenu, systeme=None):
+def appeler_ia(contenu, systeme=None, modele=None):
     """Gemini (gratuit via Google AI Studio) si GEMINI_API_KEY, sinon Claude si ANTHROPIC_API_KEY."""
     cle = os.getenv("GEMINI_API_KEY")
     if cle:
-        modeles = [os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
-                   os.getenv("GEMINI_MODEL_SECOURS", "gemini-flash-lite-latest")]
+        p = charger_cfg().get("parametres", {})
+        modeles = [modele or os.getenv("GEMINI_MODEL") or p.get("modele_ia", "gemini-flash-latest"),
+                   os.getenv("GEMINI_MODEL_SECOURS") or p.get("modele_secours", "gemini-flash-lite-latest")]
         corps = {"systemInstruction": {"parts": [{"text": systeme or STYLE_BURKINA24}]},
                  "contents": [{"role": "user", "parts": [{"text": contenu}]}],
                  "generationConfig": {"temperature": 0.3, "maxOutputTokens": 4000, "responseMimeType": "application/json"}}
@@ -348,7 +426,7 @@ def appeler_ia(contenu, systeme=None):
             if r.status_code in (429, 500, 502, 503, 504):       # quota ou serveur surchargé : on patiente
                 time.sleep(10 * (essai + 1)); continue
             r.raise_for_status()
-            time.sleep(float(os.getenv("IA_PAUSE", "7")))        # reste sous la limite de requêtes/minute
+            time.sleep(float(os.getenv("IA_PAUSE") or p.get("pause_ia", 7)))        # reste sous la limite de requêtes/minute
             return r.json()["candidates"][0]["content"]["parts"][0]["text"]
         raise RuntimeError("Gemini indisponible ou quota atteint")
     import anthropic
@@ -446,7 +524,7 @@ def traduire(con):
         lot = anglais[i:i + 30]
         try:
             entree = json.dumps([{"id": r["id"], "titre": r["titre"], "apercu": r["resume"][:220]} for r in lot], ensure_ascii=False)
-            brut = re.sub(r"^```(?:json)?|```$", "", appeler_ia(entree, SYSTEME_TRAD).strip(), flags=re.M).strip()
+            brut = re.sub(r"^```(?:json)?|```$", "", appeler_ia(entree, SYSTEME_TRAD, charger_cfg()["parametres"].get("modele_traduction")).strip(), flags=re.M).strip()
             for t in json.loads(brut):
                 con.execute("UPDATE items SET titre_fr=?, resume_fr=? WHERE id=? AND titre_fr IS NULL", (t["titre"], t.get("apercu", ""), t["id"]))
             con.commit()
@@ -462,7 +540,8 @@ def rediger(con, cfg):
     seuil_notif = NIVEAUX.index(p.get("notif_min_niveau", "haute"))
     lignes = con.execute("SELECT * FROM items WHERE brouillon IS NULL AND score >= ? ORDER BY score DESC LIMIT ?",
                          (p["seuil_brouillon"], p["max_brouillons_par_passage"])).fetchall()
-    echecs = 0
+    echecs = redigés = 0
+    log.info("%d infos en file de rédaction (max %d par passage)", len(lignes), p["max_brouillons_par_passage"])
     for r in lignes:
         try:
             b = normaliser_brouillon(generer_brouillon(client, r), r)
@@ -479,8 +558,10 @@ def rediger(con, cfg):
                     (json.dumps(b, ensure_ascii=False), b["theme"], b["niveau"], score,
                      datetime.now(timezone.utc).isoformat(), r["id"]))
         con.commit()
+        redigés += 1
         if NIVEAUX.index(b["niveau"]) <= seuil_notif:
             notifier_telegram(b)
+    log.info("%d brouillons rédigés pendant ce passage", redigés)
 
 
 # ------------------------------------------------------------------ export + interface web
@@ -510,7 +591,7 @@ def exporter(con):
         d["image"] = "" if d["image"] == "-" else (d["image"] or "")
         d["brouillon"] = json.loads(r["brouillon"]) if r["brouillon"] else None
         arts.append(d)
-    payload = {"genere": datetime.now(timezone.utc).isoformat(), "themes": THEMES, "articles": arts, "seuil": charger_cfg()["parametres"]["seuil_brouillon"],
+    payload = {"genere": datetime.now(timezone.utc).isoformat(), "themes": THEMES, "articles": arts, "seuil": charger_cfg()["parametres"]["seuil_brouillon"], "proxy": charger_cfg()["parametres"].get("proxy_images", True),
                "sources": [dict(e, affiches=vus.get(e["nom"], 0)) for e in con.execute("SELECT * FROM etat ORDER BY categorie, nom")]}
     donnees = chiffrer_json(payload, PAGE_PASSWORD) if PAGE_PASSWORD else payload
     (OUT_DIR / "donnees.json").write_text(json.dumps(donnees, ensure_ascii=False), encoding="utf-8")
@@ -555,6 +636,8 @@ def passage(sans_ia=False):
     con.commit()
     log.info("%d éléments collectés, %d nouveaux", len(tous), n)
     completer_images(con)
+    nettoyer_logos(con)
+    log.info("%d infos avec image", con.execute("SELECT COUNT(*) c FROM items WHERE image NOT IN ('', '-')").fetchone()["c"])
     if not sans_ia:
         traduire(con)
         rediger(con, cfg)
