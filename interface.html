@@ -166,8 +166,9 @@ const contenu = a => ({...a.brouillon, ...(ST[a.id]?.edit || {})});
 const texteComplet = a => { const c = contenu(a); return `${c.titre}\n\n${c.chapo}\n\n${c.texte}\n\nSource : ${a.source}` };
 const hhmm = iso => new Date(iso).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
 const ORIG = {institution:'Institutions', national:'National', international:'International'};
-const vignette = a => a.image ? `<img class="vig" loading="lazy" referrerpolicy="no-referrer" src="${esc(a.image)}" alt="" onerror="this.remove()">` : '';
-const hero = a => a.image ? `<figure class="hero"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(a.image)}" alt="" onerror="this.parentNode.remove()"><figcaption>Image : ${esc(a.source)} · droits à vérifier avant publication</figcaption></figure>` : '';
+const prox = (u, w) => DATA.proxy ? 'https://wsrv.nl/?url=' + encodeURIComponent(u) + '&w=' + w + '&we&output=webp&q=80' : u;
+const vignette = a => a.image ? `<img class="vig" loading="lazy" referrerpolicy="no-referrer" src="${esc(prox(a.image, 400))}" data-o="${esc(a.image)}" alt="" onload="if(this.naturalWidth<200||this.naturalWidth/this.naturalHeight>3)this.remove()" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.dataset.o}else this.remove()">` : '';
+const hero = a => a.image ? `<figure class="hero"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(prox(a.image, 1000))}" data-o="${esc(a.image)}" alt="" onload="if(this.naturalWidth<300||this.naturalWidth/this.naturalHeight>3)this.parentNode.remove()" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.dataset.o}else this.parentNode.remove()"><figcaption>Image : ${esc(a.source)} · droits à vérifier avant publication</figcaption></figure>` : '';
 const tt = a => a.titre_fr || a.titre, rs = a => a.resume_fr || a.resume;
 const apercu = a => ((a.brouillon ? contenu(a).chapo : rs(a)) || '').slice(0, 180);
 
